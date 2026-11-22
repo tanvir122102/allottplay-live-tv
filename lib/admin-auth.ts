@@ -21,18 +21,13 @@ export function verifyPassword(password: string) {
   const stored = (process.env.ADMIN_PASSWORD_HASH || '').trim();
   const [scheme, salt, key] = stored.split('$');
 
-  console.log('DEBUG >>> hash present:', !!stored, 'scheme:', scheme, 'saltLen:', salt?.length, 'keyLen:', key?.length);
-
   if (scheme !== 'scrypt' || !salt || !key) {
-    console.log('DEBUG >>> verifyPassword: malformed or missing hash, returning false');
     return false;
   }
 
   // key length in bytes = hex string length / 2
   const keyLenBytes = key.length / 2;
   const derived = crypto.scryptSync(password, salt, keyLenBytes).toString('hex');
-
-  console.log('DEBUG >>> derivedLen:', derived.length, 'storedKeyLen:', key.length, 'exactMatch:', derived === key);
 
   return safeEqual(derived, key);
 }

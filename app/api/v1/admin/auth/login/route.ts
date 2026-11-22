@@ -48,13 +48,6 @@ export async function POST(req: Request) {
     const emailOk = !!email && submittedEmail.toLowerCase() === email.toLowerCase();
     const passOk = verifyPassword(body.password);
 
-    console.log('LOGIN DEBUG:', {
-  emailConfigured: !!email,
-  submittedEmail: submittedEmail.toLowerCase(),
-  emailMatches: emailOk,
-  passwordMatches: passOk,
-});
-
     if (!emailOk || !passOk) {
       return NextResponse.json(
         { error: 'Invalid credentials' },
@@ -75,8 +68,7 @@ export async function POST(req: Request) {
     });
 
     return response;
-  } catch (err) {
-   console.error('login catch error:', err);
+  } catch {
     return NextResponse.json(
       { error: 'Invalid request' },
       { status: 400 }

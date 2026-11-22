@@ -3,6 +3,7 @@ export const runtime = 'nodejs';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { rateLimit, clientKey } from '@/lib/rate-limit';
+import { isAllowedOrigin } from '@/lib/request-security';
 import { db } from '@/lib/prisma';
 
 const ACCESS_COOKIE = 'live_tv_access_grant';
@@ -47,7 +48,10 @@ export async function middleware(req: NextRequest) {
 
   if (origin && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && pathname.startsWith('/api/')) {
     try {
-      if (origin !== req.nextUrl.origin) return NextResponse.json({ error: 'Cross-origin request blocked' }, { status: 403 });
+      // Fail-closed allowlist check via shared helper. Do NOT compare against
+      // req.nextUrl.origin (breaks behind reverse proxy) and do NOT trust
+      // X-Forwarded-Host/Proto here.
+      if (!isAllowedOrigin(origin)) return NextResponse.json({ error: 'Cross-origin request blocked' }, { status: 403 });
     } catch {
       return NextResponse.json({ error: 'Invalid origin' }, { status: 403 });
     }

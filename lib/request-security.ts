@@ -1,8 +1,40 @@
 import { NextResponse } from 'next/server';
 
-const ALLOWED_ORIGINS = new Set([
-  'https://7kb896.bot-keep.xyz',
-]);
+const CANONICAL_ORIGIN = 'https://7kb896.bot-keep.xyz';
+
+const ALLOWED_ORIGINS = new Set<string>([CANONICAL_ORIGIN]);
+
+/**
+ * Edge-compatible strict allow-list. Sole allowed origin, no trim-accept.
+ * Only URL + Set globals. No Prisma, node:crypto, fs, or server-only deps.
+ */
+export function isAllowedOrigin(raw: unknown): boolean {
+  if (typeof raw !== 'string') return false;
+  if (raw.length === 0 || raw.length > 256) return false;
+
+  // No trim-accept: padded whitespace is rejected, never normalized-then-accepted.
+  if (raw !== raw.trim()) return false;
+
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return false;
+  }
+
+  if (u.protocol !== 'https:') return false;
+  if (u.hostname !== '7kb896.bot-keep.xyz') return false;
+  if (u.port !== '') return false;
+  if (u.username !== '' || u.password !== '') return false;
+  if (u.pathname !== '/' && u.pathname !== '') return false;
+  if (u.search !== '' || u.hash !== '') return false;
+
+  // Canonical gate: rejects trailing-slash, path, query, fragment,
+  // credentials, and explicit default ports.
+  if (raw !== u.origin) return false;
+
+  return ALLOWED_ORIGINS.has(u.origin) && u.origin === CANONICAL_ORIGIN;
+}
 
 export function sameOrigin(req: Request): boolean {
   const origin = req.headers.get('origin');
@@ -10,14 +42,7 @@ export function sameOrigin(req: Request): boolean {
   // Keep requests without Origin compatible with non-browser clients.
   if (!origin) return true;
 
-  const allowed = ALLOWED_ORIGINS.has(origin);
-
-  console.log('[ORIGIN CHECK]', {
-    origin,
-    allowed,
-  });
-
-  return allowed;
+  return isAllowedOrigin(origin);
 }
 
 export function rejectCrossOrigin(req: Request) {
