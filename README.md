@@ -43,16 +43,38 @@ npm run admin:hash -- "your-strong-password"
 
 ## Database and build
 
+This release includes a checked-in Prisma migration at
+`prisma/migrations/0_init/migration.sql`.
+
+For a fresh (empty) production database:
+
 ```bash
 npm install
 npm run db:generate
-npm run db:push
+npx prisma migrate deploy
 npm run typecheck
 npm run build
 npm run start
 ```
 
-This release uses Prisma `db push` rather than checked-in migration files. For a managed production database, review your organization's migration/backup policy before applying schema changes.
+For an existing non-empty database, `prisma migrate deploy` will fail with
+error P3005 ("The database schema is not empty"). In that case, apply the
+migration SQL directly against the database and register it with Prisma:
+
+```bash
+npm install
+npm run db:generate
+# Apply prisma/migrations/0_init/migration.sql directly against the database,
+# then record it as applied:
+npx prisma migrate resolve --applied 0_init
+npm run typecheck
+npm run build
+npm run start
+```
+
+Never run `prisma migrate reset` against a production database that already
+contains data. `prisma db push` does not record migration history and is not a
+substitute for `migrate deploy`.
 
 ## Health checks
 The Vercel configuration schedules `/api/v1/health/check` every 10 minutes. In production, the endpoint requires `Authorization: Bearer $CRON_SECRET`. For non-Vercel deployments, call the endpoint from your scheduler with the same header.
@@ -61,4 +83,6 @@ The Vercel configuration schedules `/api/v1/health/check` every 10 minutes. In p
 The browser connects directly to the authorized stream URL. The application does not proxy streams, bypass DRM, bypass CORS/provider restrictions, or cache live video. Browser/device support and the stream provider's own CORS/security policy still determine playback.
 
 ## Final QA note
-Source-level integration checks and release cleanup were completed in this environment. A full `npm install`/Next production build could not be completed here because dependency installation timed out in the execution environment; run the commands above in the deployment environment before going live.
+Source-level integration checks and release cleanup were completed in this environment. `npm run typecheck` and `npm run build` both pass in this
+environment (Next.js 15.5.23). Run `npm install` in the deployment
+environment before going live.

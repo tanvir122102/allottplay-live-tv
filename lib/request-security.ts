@@ -22,6 +22,23 @@ export function isAllowedOrigin(raw: unknown): boolean {
     return false;
   }
 
+  // Narrow loopback exception for local development only.
+  // Production (Botkeep) hostname is 7kb896.bot-keep.xyz, never loopback;
+  // production scheme is always https:, never http:.
+  if (
+    (u.hostname === 'localhost' || u.hostname === '127.0.0.1') &&
+    u.protocol === 'http:' &&
+    u.port === '3000' &&
+    !u.username &&
+    !u.password &&
+    !u.search &&
+    !u.hash &&
+    (u.pathname === '/' || u.pathname === '') &&
+    raw === u.origin
+  ) {
+    return true;
+  }
+
   if (u.protocol !== 'https:') return false;
   if (u.hostname !== '7kb896.bot-keep.xyz') return false;
   if (u.port !== '') return false;
