@@ -7,6 +7,7 @@ import {
   adminCookieName,
   createSession,
   verifyPassword,
+  passwordHashStatus,
 } from '@/lib/admin-auth';
 
 const schema = z.object({
@@ -49,6 +50,8 @@ export async function POST(req: Request) {
     const passOk = verifyPassword(body.password);
 
     if (!emailOk || !passOk) {
+      const hashStatus = passwordHashStatus();
+      console.warn('admin login failed', { emailOk, passOk, hashStatus, emailConfigured: !!email });
       return NextResponse.json(
         { error: 'Invalid credentials' },
         { status: 401 }

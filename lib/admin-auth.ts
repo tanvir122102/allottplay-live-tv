@@ -18,7 +18,10 @@ function safeEqual(a: string, b: string) {
 }
 
 export function verifyPassword(password: string) {
-  const stored = (process.env.ADMIN_PASSWORD_HASH || '').trim();
+  // Normalize common shell-escaping artifacts before parsing:
+  // strip surrounding quotation marks and literal backslashes that may have
+  // been introduced when the env var was set through a shell or dashboard.
+  const stored = normalizeHash(process.env.ADMIN_PASSWORD_HASH);
   const [scheme, salt, key] = stored.split('$');
 
   if (scheme !== 'scrypt' || !salt || !key) {
@@ -30,6 +33,32 @@ export function verifyPassword(password: string) {
   const derived = crypto.scryptSync(password, salt, keyLenBytes).toString('hex');
 
   return safeEqual(derived, key);
+}
+
+/**
+ * Normalize a stored admin password hash. Tolerates shell-escaping
+ * artifacts (literal backslashes, surrounding quotes) while never
+ * exposing the hash itself.
+ */
+export function normalizeHash(raw: string | undefined): string {
+  return (raw || '')
+    .trim()
+    .replace(/^"|"$/g, '')
+    .replace(/\\/g, '');
+}
+
+/**
+ * Safe boolean-only status of the configured password hash.
+ * Never returns the hash, salt, or key.
+ */
+export function passwordHashStatus(): { present: boolean; formatOk: boolean } {
+  const stored = normalizeHash(process.env.ADMIN_PASSWORD_HASH);
+  if (!stored) return { present: false, formatOk: false };
+  const [scheme, salt, key] = stored.split('$');
+  return {
+    present: true,
+    formatOk: scheme === 'scrypt' && !!salt && !!key && salt.length === 32 && key.length === 64,
+  };
 }
 
 export function createSession() {
